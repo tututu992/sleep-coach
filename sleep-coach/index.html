@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0E1424" />
+  <title>睡眠改善教练</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192" />
+  <!-- iOS PWA：添加到主屏幕 + 全屏 + 图标 -->
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="睡眠教练" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>睡眠改善教练</h1>
+    <p class="subtitle">记录睡眠 · 找到问题 · 睡得更香</p>
+  </header>
+
+  <main class="container">
+    <!-- 概览卡片（始终显示） -->
+    <section class="card summary-card">
+      <div class="summary-main" id="lastSummary">还没有睡眠记录</div>
+      <div class="summary-sub" id="weekSummary">本周平均：—</div>
+    </section>
+
+    <!-- Tab 1：记录 -->
+    <section class="tab-panel" id="panel-record">
+      <section class="card form-card">
+        <h2 id="formTitle">添加睡眠记录</h2>
+        <form id="sleepForm" autocomplete="off">
+          <input type="hidden" id="recordId" />
+
+          <label class="field">
+            <span>日期</span>
+            <input type="date" id="date" required />
+          </label>
+
+          <div class="field-row">
+            <label class="field">
+              <span>入睡时间</span>
+              <input type="time" id="sleepTime" required />
+            </label>
+            <label class="field">
+              <span>起床时间</span>
+              <input type="time" id="wakeTime" required />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>睡眠质量（1 很差 ~ 5 很好）</span>
+            <select id="quality">
+              <option value="5">5 · 很好</option>
+              <option value="4">4 · 不错</option>
+              <option value="3" selected>3 · 一般</option>
+              <option value="2">2 · 较差</option>
+              <option value="1">1 · 很差</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>午睡（可选，多久）</span>
+            <select id="nap">
+              <option value="" selected>没有午睡</option>
+              <option value="15">15 分钟</option>
+              <option value="30">30 分钟</option>
+              <option value="45">45 分钟</option>
+              <option value="60">1 小时</option>
+              <option value="90">1.5 小时</option>
+              <option value="120">2 小时</option>
+              <option value="150">2 小时以上</option>
+            </select>
+          </label>
+
+          <div class="field">
+            <span>当天习惯（可多选）</span>
+            <div class="habit-tags" id="habitTags"></div>
+          </div>
+
+          <label class="field">
+            <span>备注（可选）</span>
+            <input type="text" id="note" placeholder="如：睡前喝了咖啡、加班到很晚…" />
+          </label>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">保存</button>
+            <button type="button" id="cancelEdit" class="btn btn-ghost" hidden>取消编辑</button>
+          </div>
+        </form>
+        <p class="form-hint" id="formError" hidden></p>
+      </section>
+
+      <section class="card list-card">
+        <h2>历史记录</h2>
+        <ul id="recordList" class="record-list"></ul>
+        <p id="emptyState" class="empty" hidden>还没有记录，先记下昨晚的睡眠吧 👆</p>
+      </section>
+    </section>
+
+    <!-- Tab 2：趋势 -->
+    <section class="tab-panel" id="panel-trend" hidden>
+      <section class="card regularity-card">
+        <div class="regularity-head">
+          <h2>睡眠规律性</h2>
+          <span class="regularity-score" id="regularityScore">—</span>
+        </div>
+        <div class="regularity-bar">
+          <div class="regularity-fill" id="regularityFill"></div>
+        </div>
+        <div class="regularity-meta" id="regularityMeta"></div>
+        <p class="regularity-tip" id="regularityTip"></p>
+      </section>
+
+      <section class="card">
+        <div class="range-toggle">
+          <button class="range-btn active" data-range="7">近 7 天</button>
+          <button class="range-btn" data-range="30">近 30 天</button>
+        </div>
+
+        <h2>睡眠时长趋势</h2>
+        <canvas id="durationChart" class="chart-canvas"></canvas>
+
+        <h2 class="mt">睡眠质量趋势</h2>
+        <canvas id="qualityChart" class="chart-canvas"></canvas>
+      </section>
+    </section>
+
+    <!-- Tab 3：分析 -->
+    <section class="tab-panel" id="panel-analysis" hidden>
+      <section class="card monthly-card">
+        <div class="monthly-head">
+          <button class="month-nav" id="prevMonth">‹</button>
+          <h2 class="monthly-title" id="monthlyTitle">本月回顾</h2>
+          <button class="month-nav" id="nextMonth">›</button>
+        </div>
+        <div id="monthlyBody"></div>
+      </section>
+
+      <section class="card">
+        <h2>午睡与夜间睡眠</h2>
+        <p class="analysis-desc">对比「午睡了」和「没午睡」的日子，并细分短午睡/长午睡，看午睡是否影响夜间睡眠。</p>
+        <div id="napAnalysis" class="nap-analysis"></div>
+      </section>
+
+      <section class="card">
+        <h2>习惯与睡眠关联</h2>
+        <p class="analysis-desc">对比「有该习惯」和「无该习惯」的夜晚，找出可能影响睡眠的因素。</p>
+        <ul id="analysisList" class="analysis-list"></ul>
+        <p id="analysisEmpty" class="empty" hidden>记录还不够，多记几晚（每类习惯至少 2 条）就能看到分析了 🔍</p>
+      </section>
+
+      <section class="card">
+        <h2>改善建议</h2>
+        <p class="analysis-desc">根据你的记录自动生成，点击「去做」即可转成打卡计划。</p>
+        <ul id="suggestionList" class="suggestion-list"></ul>
+        <p id="suggestionEmpty" class="empty" hidden>多记几晚，我就能给你更针对性的建议 💡</p>
+
+        <!-- AI 生成个性化改善计划（核心能力） -->
+        <div class="ai-box">
+          <button type="button" id="aiAnalyzeBtn" class="btn btn-primary ai-btn">✨ AI 生成改善计划</button>
+          <p class="ai-hint">AI 分析你的睡眠数据，自动生成个性化改善计划，一键加入「我的计划」打卡执行</p>
+          <div id="aiResult" class="ai-result" hidden></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>数据备份</h2>
+        <p class="analysis-desc">数据仅保存在本机浏览器，建议定期导出备份。换设备或清除浏览器数据前请先备份。</p>
+        <div class="backup-actions">
+          <button type="button" id="exportBtn" class="btn btn-primary">导出备份</button>
+          <button type="button" id="importBtn" class="btn btn-ghost">导入备份</button>
+        </div>
+        <input type="file" id="importFile" accept=".json,application/json" hidden />
+        <p class="backup-hint" id="backupHint" hidden></p>
+      </section>
+    </section>
+
+    <!-- Tab 4：计划 -->
+    <section class="tab-panel" id="panel-plan" hidden>
+      <section class="card">
+        <h2>新建改善计划</h2>
+        <form id="planForm" autocomplete="off">
+          <input type="text" id="planTitle" placeholder="如：23:30 前入睡 / 睡前 1 小时不看屏幕" required />
+          <button type="submit" class="btn btn-primary plan-add-btn">添加计划</button>
+        </form>
+        <div class="plan-recommend">
+          <div class="plan-recommend-title">💡 推荐计划（点击一键添加）</div>
+          <div class="plan-recommend-tags" id="planRecommendTags"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>今日打卡</h2>
+        <div class="checkin-progress" id="checkinProgress">—</div>
+        <div class="streak-banner" id="streakBanner" hidden></div>
+        <ul id="checkinList" class="checkin-list"></ul>
+      </section>
+
+      <section class="card">
+        <h2>我的计划</h2>
+        <ul id="planList" class="plan-list"></ul>
+        <p id="planEmpty" class="empty" hidden>还没有计划，先给自己定一个小目标吧 🎯</p>
+      </section>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <a class="nav-btn active" href="#/record">
+      <svg viewBox="0 0 24 24" class="nav-ico" aria-hidden="true">
+        <path d="M12 3a9 9 0 0 0-9 9 9 9 0 0 0 9 9 9 9 0 0 0 9-9 9 9 0 0 0-9-9zm0 3.6c.66 0 1.2.54 1.2 1.2v4.5l3.2 1.9a1.2 1.2 0 0 1-1.2 2.08l-3.8-2.25A1.2 1.2 0 0 1 10.8 13V7.8c0-.66.54-1.2 1.2-1.2z"/>
+      </svg>
+      记录
+    </a>
+    <a class="nav-btn" href="#/trend">
+      <svg viewBox="0 0 24 24" class="nav-ico" aria-hidden="true">
+        <path d="M3 4h2v14h16v2H3z"/><path d="M6.5 14l4-4 3 3 5-6"/>
+      </svg>
+      趋势
+    </a>
+    <a class="nav-btn" href="#/analysis">
+      <svg viewBox="0 0 24 24" class="nav-ico" aria-hidden="true">
+        <path d="M20 8h-4V4l4 4zm-6 0H4V4h10v4zm6 12h-4v-8l4 8zm-6 0H4V10h10v10z"/>
+      </svg>
+      分析
+    </a>
+    <a class="nav-btn" href="#/plan">
+      <svg viewBox="0 0 24 24" class="nav-ico" aria-hidden="true">
+        <path d="M9 16.2l-3.5-3.5L4 14.2 9 19.2 20 8.2 18.5 6.7z"/>
+      </svg>
+      计划
+    </a>
+  </nav>
+
+  <!-- Capacitor SQLite 插件：在原生 App 环境提供本地数据库；浏览器预览时自动跳过 -->
+  <script src="https://unpkg.com/@capacitor-community/sqlite@6.0.2/dist/plugin.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
