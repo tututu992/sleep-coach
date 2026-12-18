@@ -3,8 +3,12 @@
   "appName": "睡眠改善教练",
   "webDir": "www",
   "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
   "android": {
-    "allowMixedContent": true
+    "allowMixedContent": false,
+    "backgroundColor": "#0E1424"
   },
   "plugins": {
     "CapacitorSQLite": {
@@ -12,6 +16,11 @@
       "androidBiometric": {
         "biometricAuth": false
       }
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_sleep",
+      "iconColor": "#B7C6F5",
+      "sound": "default"
     }
   }
 }

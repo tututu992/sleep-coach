@@ -241,17 +241,84 @@ function dateOffset(n) {
   return formatDate(d);
 }
 
-// Toast 轻提示
+// Toast 轻提示（type: success | error | info，默认 success）
 let toastTimer = null;
-function showToast(msg) {
+function showToast(msg, type = "success") {
   const existing = document.querySelector(".toast");
   if (existing) existing.remove();
   const t = document.createElement("div");
-  t.className = "toast";
-  t.textContent = msg;
+  t.className = "toast toast-" + type;
+  const iconMap = { success: "✓", error: "⚠", info: "ℹ" };
+  const icon = document.createElement("span");
+  icon.className = "toast-icon";
+  icon.textContent = iconMap[type] || iconMap.success;
+  const text = document.createElement("span");
+  text.className = "toast-text";
+  text.textContent = msg;
+  t.appendChild(icon);
+  t.appendChild(text);
   document.body.appendChild(t);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.remove(), 2200);
+  // 错误提示停留更久，给用户看清的时间
+  const dur = type === "error" ? 3200 : 2200;
+  toastTimer = setTimeout(() => t.remove(), dur);
+}
+
+// 全局错误弹窗：用于需要用户明确知晓、可重试的错误（AI 失败、导入失败等）
+// 返回 Promise，resolve(true) 表示用户点了「重试」
+function showErrorDialog(title, msg, retryText = null) {
+  return new Promise((resolve) => {
+    const mask = document.createElement("div");
+    mask.className = "confirm-mask error-mask";
+
+    const box = document.createElement("div");
+    box.className = "confirm-box error-box";
+
+    const icon = document.createElement("div");
+    icon.className = "error-box-icon";
+    icon.textContent = "⚠";
+
+    const h = document.createElement("h3");
+    h.className = "error-box-title";
+    h.textContent = title || "操作失败";
+
+    const p = document.createElement("p");
+    p.className = "confirm-msg error-box-msg";
+    p.textContent = msg;
+
+    const actions = document.createElement("div");
+    actions.className = "confirm-actions";
+
+    const closeBtn = document.createElement("button");
+    closeBtn.className = "btn btn-ghost";
+    closeBtn.textContent = "知道了";
+    closeBtn.addEventListener("click", () => close(false));
+
+    function close(result) {
+      mask.remove();
+      resolve(result);
+    }
+    mask.addEventListener("click", (e) => {
+      if (e.target === mask) close(false);
+    });
+
+    actions.appendChild(closeBtn);
+
+    if (retryText) {
+      const retryBtn = document.createElement("button");
+      retryBtn.className = "btn btn-primary";
+      retryBtn.textContent = retryText;
+      retryBtn.addEventListener("click", () => close(true));
+      actions.appendChild(retryBtn);
+    }
+
+    box.appendChild(icon);
+    box.appendChild(h);
+    box.appendChild(p);
+    box.appendChild(actions);
+    mask.appendChild(box);
+    document.body.appendChild(mask);
+  });
 }
 
 // 自定义确认弹窗（Promise 形式，替代原生 confirm，避免 iframe/预览中被拦截）
@@ -329,8 +396,10 @@ const analysisEmpty = document.getElementById("analysisEmpty");
 const napAnalysis = document.getElementById("napAnalysis");
 const suggestionList = document.getElementById("suggestionList");
 const suggestionEmpty = document.getElementById("suggestionEmpty");
-const aiAnalyzeBtn = document.getElementById("aiAnalyzeBtn");
-const aiResult = document.getElementById("aiResult");
+const aiReportBtn = document.getElementById("aiReportBtn");
+const aiReportResult = document.getElementById("aiReportResult");
+const aiPlanBtn = document.getElementById("aiPlanBtn");
+const aiPlanResult = document.getElementById("aiPlanResult");
 const streakBanner = document.getElementById("streakBanner");
 
 const regularityScore = document.getElementById("regularityScore");
@@ -347,6 +416,9 @@ const exportBtn = document.getElementById("exportBtn");
 const importBtn = document.getElementById("importBtn");
 const importFile = document.getElementById("importFile");
 const backupHint = document.getElementById("backupHint");
+const reminderTime = document.getElementById("reminderTime");
+const reminderSetBtn = document.getElementById("reminderSetBtn");
+const reminderStatus = document.getElementById("reminderStatus");
 
 // ---------- 习惯标签 ----------
 function buildHabitTags() {
@@ -369,6 +441,45 @@ function getSelectedHabits() {
 function setSelectedHabits(list) {
   habitTagsEl.querySelectorAll(".habit-tag").forEach((t) => {
     t.classList.toggle("active", list.includes(t.dataset.habit));
+  });
+}
+
+// 生成 14 晚示例睡眠数据（供「一键填充示例数据」使用）
+// 刻意制造一些「规律性问题」：入睡越来越晚、时长波动、屏幕/熬夜高频出现，
+// 让 AI 周报和关联分析能立刻产出有意义的结论，演示效果更好。
+function buildSampleRecords() {
+  // 14 晚的数据模板（从最久远到最近），含入睡/起床/质量/午睡/习惯
+  const template = [
+    { sleep: "23:30", wake: "07:00", quality: 4, nap: "", habits: ["运动"], note: "睡得不错" },
+    { sleep: "23:50", wake: "07:10", quality: 4, nap: "", habits: [], note: "" },
+    { sleep: "00:10", wake: "07:20", quality: 3, nap: "30", habits: ["屏幕"], note: "睡前刷了手机" },
+    { sleep: "23:40", wake: "06:50", quality: 4, nap: "", habits: ["运动"], note: "" },
+    { sleep: "00:30", wake: "07:40", quality: 3, nap: "", habits: ["咖啡"], note: "下午喝了咖啡" },
+    { sleep: "00:00", wake: "07:15", quality: 3, nap: "", habits: ["屏幕"], note: "" },
+    { sleep: "00:40", wake: "07:30", quality: 2, nap: "45", habits: ["熬夜", "屏幕"], note: "赶作业到凌晨" },
+    { sleep: "23:20", wake: "06:40", quality: 4, nap: "", habits: ["运动"], note: "早睡的一天" },
+    { sleep: "00:20", wake: "07:25", quality: 3, nap: "", habits: ["咖啡", "屏幕"], note: "" },
+    { sleep: "01:00", wake: "07:50", quality: 2, nap: "60", habits: ["熬夜", "屏幕"], note: "又熬夜了" },
+    { sleep: "00:15", wake: "07:10", quality: 3, nap: "", habits: ["压力"], note: "考试压力大" },
+    { sleep: "00:50", wake: "07:35", quality: 2, nap: "", habits: ["熬夜", "咖啡"], note: "" },
+    { sleep: "01:20", wake: "07:45", quality: 2, nap: "30", habits: ["熬夜", "屏幕"], note: "睡太晚了" },
+    { sleep: "00:45", wake: "07:30", quality: 3, nap: "", habits: ["屏幕", "咖啡"], note: "" },
+  ];
+
+  return template.map((t, i) => {
+    // i=0 是最早（14 天前），i=13 是最近（昨天）
+    const daysAgo = template.length - 1 - i; // 最近的在最后，dateOffset 越小越近
+    return {
+      id: uid() + "_" + i,
+      date: dateOffset(daysAgo),
+      sleepTime: t.sleep,
+      wakeTime: t.wake,
+      quality: t.quality,
+      nap: t.nap,
+      note: t.note,
+      habits: t.habits,
+      duration: calcDuration(t.sleep, t.wake),
+    };
   });
 }
 
@@ -401,6 +512,11 @@ function renderSummary(records) {
 function renderRecordList(records) {
   recordList.innerHTML = "";
   emptyState.hidden = records.length !== 0;
+
+  // 无记录时：渲染「示例数据 + 首次引导」区块（可复用模块）
+  if (records.length === 0) {
+    SeedData.render(emptyState);
+  }
 
   records.forEach((r) => {
     const li = document.createElement("li");
@@ -1573,6 +1689,34 @@ function buildSleepSummary() {
     habits: (r.habits || []).join("、") || "无",
   }));
 
+  // 趋势方向：对比最近 7 天 vs 更早 7 天，量化「变好/变坏/持平」
+  const recent7 = recent.slice(0, 7);
+  const earlier7 = recent.slice(7, 14);
+  function trendOf(recentList, earlierList, key) {
+    if (recentList.length === 0 || earlierList.length === 0) return "数据不足";
+    const a = recentList.reduce((s, r) => s + Number(r[key]), 0) / recentList.length;
+    const b = earlierList.reduce((s, r) => s + Number(r[key]), 0) / earlierList.length;
+    const diff = a - b;
+    const threshold = key === "duration" ? 15 : 0.4; // 时长 15 分钟、质量 0.4 分才算有意义变化
+    if (diff > threshold) return "上升";
+    if (diff < -threshold) return "下降";
+    return "持平";
+  }
+  function sleepTrend() {
+    if (recent7.length === 0 || earlier7.length === 0) return "数据不足";
+    const a = recent7.reduce((s, r) => s + nightMinutes(r.sleepTime), 0) / recent7.length;
+    const b = earlier7.reduce((s, r) => s + nightMinutes(r.sleepTime), 0) / earlier7.length;
+    // 入睡时间（分钟）越大越晚
+    if (a - b > 15) return "入睡时间变晚";
+    if (a - b < -15) return "入睡时间提前";
+    return "入睡时间稳定";
+  }
+  const trends = {
+    duration: trendOf(recent7, earlier7, "duration"),
+    quality: trendOf(recent7, earlier7, "quality"),
+    sleepTime: sleepTrend(),
+  };
+
   return {
     nights: recent.length,
     avgDurH: (avgDurMin / 60).toFixed(1),
@@ -1581,14 +1725,15 @@ function buildSleepSummary() {
     avgWakeClock: nightMinToClock(avgWake),
     habitCount,
     regularityScore: reg.score === null ? "数据不足" : reg.score,
+    trends, // 新增：时长/质量/入睡时间的趋势方向
     detail,
   };
 }
 
-// 渲染 AI 结果：解析 JSON 计划数组，渲染成带「一键添加」按钮的计划卡片
-function renderAIResult(raw) {
-  aiResult.hidden = false;
-  aiResult.textContent = "";
+// 渲染计划卡片列表：解析 JSON 计划数组，渲染成带「一键添加」按钮的计划卡片
+function renderPlanCards(raw, container) {
+  container.hidden = false;
+  container.textContent = "";
 
   // 尝试解析 JSON 数组（AI 被要求输出 [{title, reason}]）
   let plans = [];
@@ -1602,17 +1747,7 @@ function renderAIResult(raw) {
 
   if (plans.length === 0) {
     // 解析失败，退回纯文本渲染（兼容旧格式）
-    const blocks = raw.split(/\n+/).filter((b) => b.trim());
-    blocks.forEach((block) => {
-      const p = document.createElement("p");
-      p.className = "ai-para";
-      const isList = /^[-•*]\s+/.test(block);
-      let html = block.replace(/^[-•*]\s+/, "");
-      html = html.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-      if (isList) html = "• " + html;
-      p.innerHTML = html;
-      aiResult.appendChild(p);
-    });
+    renderPlainText(raw, container);
     return;
   }
 
@@ -1620,7 +1755,7 @@ function renderAIResult(raw) {
   const intro = document.createElement("p");
   intro.className = "ai-para";
   intro.innerHTML = "<strong>AI 为你生成了以下个性化改善计划，点击即可加入「我的计划」：</strong>";
-  aiResult.appendChild(intro);
+  container.appendChild(intro);
 
   plans.forEach((plan, i) => {
     const card = document.createElement("div");
@@ -1642,7 +1777,7 @@ function renderAIResult(raw) {
     card.appendChild(title);
     if (reason.textContent) card.appendChild(reason);
     card.appendChild(addBtn);
-    aiResult.appendChild(card);
+    container.appendChild(card);
   });
 }
 
@@ -1665,22 +1800,65 @@ function addAIPlan(plan, btn) {
   // 标记按钮已添加
   btn.disabled = true;
   btn.textContent = "已添加 ✓";
+  renderPlans();
+  renderCheckins();
+  renderPlanRecommend();
   showToast("已加入「我的计划」");
 }
 
-// 点击「AI 深度分析」—— 核心流程：分析睡眠数据 → 生成个性化改善计划 → 一键加入计划
-async function runAI() {
+// ---------- AI 通用调用层 ----------
+// 直连 DeepSeek（OpenAI 兼容格式），返回模型输出的文本；失败时抛出带可读信息的 Error
+async function callDeepSeek(systemPrompt, userPrompt) {
+  const resp = await fetch(`${AI_CONFIG.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${AI_CONFIG.apiKey}`,
+    },
+    body: JSON.stringify({
+      model: AI_CONFIG.model,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      temperature: 0.7,
+      stream: false,
+    }),
+  });
+
+  if (!resp.ok) {
+    const errData = await resp.json().catch(() => ({}));
+    const errMsg = (errData.error && errData.error.message) || `HTTP ${resp.status}`;
+    throw new Error(errMsg);
+  }
+
+  const data = await resp.json();
+  return (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "";
+}
+
+// 把底层错误转成用户能看懂的中文提示
+function aiErrorMessage(error) {
+  const m = (error && error.message) || "";
+  if (/401|invalid.*key|authentication/i.test(m)) return "API Key 无效或未授权，请检查配置。";
+  if (/402|insufficient.*balance|余额/i.test(m)) return "DeepSeek 账户余额不足，请前往充值。";
+  if (/429|rate.?limit/i.test(m)) return "请求过于频繁，请稍后再试。";
+  if (/network|fetch|failed to fetch|CORS|timeout/i.test(m)) return "网络请求失败，请检查网络连接后重试。";
+  return "AI 分析失败，请稍后重试。";
+}
+
+// ---------- 能力一：AI 生成个性化改善计划（计划模块的主线来源） ----------
+// 计划主要由 AI 根据睡眠数据生成，去掉 AI 就没有「计划」这个核心模块 → 不可替代
+async function runAIPlan() {
   const summary = buildSleepSummary();
   if (!summary) {
     showToast("还没有睡眠记录，先记几晚吧 🌙");
     return;
   }
 
-  // 按钮进入加载态
-  aiAnalyzeBtn.disabled = true;
-  aiAnalyzeBtn.textContent = "分析中…";
-  aiResult.hidden = false;
-  aiResult.innerHTML = '<p class="ai-loading">AI 正在结合你的睡眠数据生成个性化改善计划…</p>';
+  aiPlanBtn.disabled = true;
+  aiPlanBtn.textContent = "生成中…";
+  aiPlanResult.hidden = false;
+  aiPlanResult.innerHTML = '<p class="ai-loading">AI 正在结合你的睡眠数据生成个性化改善计划…</p>';
 
   const systemPrompt =
     "你是一位专业的睡眠健康教练。请基于用户提供的睡眠统计数据，生成 3-5 条个性化改善计划。" +
@@ -1694,56 +1872,189 @@ async function runAI() {
     "\n\n请根据这些数据，为我生成个性化的改善计划（JSON 数组格式）。";
 
   try {
-    let answer = "";
-
-    // 直连 DeepSeek（OpenAI 兼容格式）
-    const resp = await fetch(`${AI_CONFIG.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${AI_CONFIG.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: AI_CONFIG.model,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-        temperature: 0.7,
-        stream: false,
-      }),
-    });
-
-    if (!resp.ok) {
-      const errData = await resp.json().catch(() => ({}));
-      const errMsg = (errData.error && errData.error.message) || `HTTP ${resp.status}`;
-      throw new Error(errMsg);
-    }
-
-    const data = await resp.json();
-    answer = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "";
-
+    const answer = await callDeepSeek(systemPrompt, userPrompt);
     if (answer.trim()) {
-      renderAIResult(answer);
+      renderPlanCards(answer, aiPlanResult);
     } else {
-      aiResult.innerHTML = '<p class="ai-error">AI 返回为空，请稍后重试。</p>';
+      aiPlanResult.innerHTML = '<p class="ai-error">AI 返回为空，请稍后重试。</p>';
     }
   } catch (error) {
-    let msg = "AI 分析失败，请稍后重试。";
-    const m = (error && error.message) || "";
-    if (/401|invalid.*key|authentication/i.test(m)) msg = "API Key 无效或未授权，请检查配置。";
-    else if (/402|insufficient.*balance|余额/i.test(m)) msg = "DeepSeek 账户余额不足，请前往充值。";
-    else if (/429|rate.?limit/i.test(m)) msg = "请求过于频繁，请稍后再试。";
-    else if (/network|fetch|failed to fetch|CORS/i.test(m)) msg = "网络请求失败，请检查网络连接。";
-    aiResult.innerHTML = '<p class="ai-error">' + msg + "</p>";
-    console.error("AI 分析失败：", error);
+    aiPlanResult.innerHTML = '<p class="ai-error">' + aiErrorMessage(error) + "</p>";
+    console.error("AI 生成计划失败：", error);
   } finally {
-    aiAnalyzeBtn.disabled = false;
-    aiAnalyzeBtn.textContent = "✨ AI 生成改善计划";
+    aiPlanBtn.disabled = false;
+    aiPlanBtn.textContent = "✨ AI 生成个性化计划";
   }
 }
 
-aiAnalyzeBtn.addEventListener("click", runAI);
+// ---------- 能力二：AI 睡眠周报（趋势页的收口，把「看数据」变成「得到结论」） ----------
+// 去掉 AI，趋势页只剩折线图而没有「结论」，核心价值明显下降
+async function runAIReport() {
+  const summary = buildSleepSummary();
+  if (!summary) {
+    showToast("还没有睡眠记录，先记几晚吧 🌙");
+    return;
+  }
+
+  aiReportBtn.disabled = true;
+  aiReportBtn.textContent = "生成中…";
+  aiReportResult.hidden = false;
+  aiReportResult.innerHTML = '<p class="ai-loading">AI 正在分析你的睡眠趋势，生成结构化周报…</p>';
+
+  const systemPrompt =
+    "你是一位专业的睡眠健康教练。请基于用户提供的睡眠统计数据，生成一份结构化的睡眠周报。" +
+    "要求：1) 用中文；2) 严格按以下 JSON 格式输出，不要输出任何其他文字，不要用 markdown 代码块包裹：\n" +
+    '{"summary":"一段趋势总结","problems":["问题1","问题2"],"nextWeek":["下周可执行的建议1","建议2"]}' +
+    "3) summary 概括整体睡眠趋势（时长、质量、规律性、入睡时间的变化）；" +
+    "4) problems 列出 2-4 个从数据中暴露的问题；" +
+    "5) nextWeek 给出 2-4 条下周可执行的改善建议，每条必须是 15 字以内的短句（可直接作为打卡计划）；" +
+    "6) 不要编造数据，仅基于给定数据推断。";
+
+  const userPrompt =
+    "以下是我最近的睡眠数据（已脱敏，仅统计信息）：\n" +
+    JSON.stringify(summary, null, 2) +
+    "\n\n请为我生成一份结构化睡眠周报（JSON 格式）。";
+
+  try {
+    const answer = await callDeepSeek(systemPrompt, userPrompt);
+    if (answer.trim()) {
+      renderReport(answer, aiReportResult);
+    } else {
+      aiReportResult.innerHTML = '<p class="ai-error">AI 返回为空，请稍后重试。</p>';
+    }
+  } catch (error) {
+    aiReportResult.innerHTML = '<p class="ai-error">' + aiErrorMessage(error) + "</p>";
+    console.error("AI 生成周报失败：", error);
+  } finally {
+    aiReportBtn.disabled = false;
+    aiReportBtn.textContent = "✨ AI 生成本周睡眠复盘";
+  }
+}
+
+// 渲染结构化周报：摘要 + 问题清单 + 下周建议
+function renderReport(raw, container) {
+  container.hidden = false;
+  container.textContent = "";
+
+  let report = null;
+  try {
+    const cleaned = raw.replace(/```json|```/g, "").trim();
+    const obj = JSON.parse(cleaned);
+    if (obj && typeof obj === "object") report = obj;
+  } catch (e) {
+    report = null;
+  }
+
+  if (!report) {
+    // 解析失败，退回纯文本渲染
+    renderPlainText(raw, container);
+    return;
+  }
+
+  if (report.summary) {
+    const sec = document.createElement("div");
+    sec.className = "ai-report-sec";
+    const h = document.createElement("div");
+    h.className = "ai-report-title";
+    h.textContent = "📊 趋势总结";
+    const p = document.createElement("p");
+    p.className = "ai-para";
+    p.textContent = report.summary;
+    sec.appendChild(h);
+    sec.appendChild(p);
+    container.appendChild(sec);
+  }
+
+  if (Array.isArray(report.problems) && report.problems.length) {
+    const sec = document.createElement("div");
+    sec.className = "ai-report-sec";
+    const h = document.createElement("div");
+    h.className = "ai-report-title";
+    h.textContent = "⚠️ 暴露的问题";
+    const ul = document.createElement("ul");
+    ul.className = "ai-report-list";
+    report.problems.forEach((x) => {
+      const li = document.createElement("li");
+      li.textContent = x;
+      ul.appendChild(li);
+    });
+    sec.appendChild(h);
+    sec.appendChild(ul);
+    container.appendChild(sec);
+  }
+
+  if (Array.isArray(report.nextWeek) && report.nextWeek.length) {
+    const sec = document.createElement("div");
+    sec.className = "ai-report-sec";
+    const h = document.createElement("div");
+    h.className = "ai-report-title";
+    h.textContent = "🎯 下周建议（可一键转成打卡计划）";
+    const ul = document.createElement("ul");
+    ul.className = "ai-report-list";
+    report.nextWeek.forEach((x) => {
+      const li = document.createElement("li");
+      li.className = "ai-report-item";
+
+      const text = document.createElement("span");
+      text.className = "ai-report-item-text";
+      text.textContent = x;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ai-report-add-btn";
+      btn.textContent = "＋ 转成计划";
+      btn.addEventListener("click", () => addReportPlan(x, btn));
+
+      li.appendChild(text);
+      li.appendChild(btn);
+      ul.appendChild(li);
+    });
+    sec.appendChild(h);
+    sec.appendChild(ul);
+    container.appendChild(sec);
+  }
+}
+
+// 把周报里的「下周建议」一键转成打卡计划（打通「周报 → 计划」链路）
+function addReportPlan(text, btn) {
+  const title = (text || "").trim();
+  if (!title) return;
+
+  const existing = load(KEYS.plans).map((p) => p.title);
+  if (existing.includes(title)) {
+    showToast("该计划已存在");
+    return;
+  }
+
+  const plans = load(KEYS.plans);
+  plans.push({ id: uid(), title, status: "doing", source: "ai" });
+  save(KEYS.plans, plans);
+
+  btn.disabled = true;
+  btn.textContent = "已加入 ✓";
+  renderPlans();
+  renderCheckins();
+  renderPlanRecommend();
+  showToast("已加入「我的计划」");
+}
+
+// 纯文本兜底渲染
+function renderPlainText(raw, container) {
+  const blocks = raw.split(/\n+/).filter((b) => b.trim());
+  blocks.forEach((block) => {
+    const p = document.createElement("p");
+    p.className = "ai-para";
+    const isList = /^[-•*]\s+/.test(block);
+    let html = block.replace(/^[-•*]\s+/, "");
+    html = html.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    if (isList) html = "• " + html;
+    p.innerHTML = html;
+    container.appendChild(p);
+  });
+}
+
+aiPlanBtn.addEventListener("click", runAIPlan);
+aiReportBtn.addEventListener("click", runAIReport);
 
 // ---------- 连续打卡里程碑 ----------
 // 计算"连续完成全部计划"的天数（从今天往前，每天都把进行中的计划全部打卡完才算一天）
@@ -1890,6 +2201,63 @@ importFile.addEventListener("change", () => {
   reader.readAsText(file);
 });
 
+// ---------- 睡前提醒（系统通知，可复用 Notify 模块） ----------
+const REMINDER_ID = 1001;
+
+function showReminderStatus(msg, isError) {
+  reminderStatus.textContent = msg;
+  reminderStatus.className = "reminder-status" + (isError ? " error" : "");
+  reminderStatus.hidden = false;
+}
+
+reminderSetBtn.addEventListener("click", async () => {
+  const t = reminderTime.value;
+  if (!t) {
+    showReminderStatus("请先选择一个提醒时间。", true);
+    return;
+  }
+  const [h, m] = t.split(":").map(Number);
+
+  reminderSetBtn.disabled = true;
+  reminderSetBtn.textContent = "设置中…";
+
+  try {
+    // 1) 请求通知权限
+    const granted = await Notify.requestPermission();
+    if (!granted) {
+      showReminderStatus("未获得通知权限，请在系统设置里允许通知后重试。", true);
+      return;
+    }
+
+    // 2) 设置每天定时提醒
+    const ok = await Notify.scheduleDaily({
+      id: REMINDER_ID,
+      title: "睡眠教练",
+      body: "该准备睡觉啦，放下手机，早点休息 🌙",
+      hour: h,
+      minute: m,
+    });
+
+    // 3) 无论定时是否真正生效，都补发一条立即通知让用户立刻感知
+    await Notify.send({ id: Date.now(), title: "睡眠教练", body: `已开启每天 ${t} 的睡前提醒 🌙` });
+
+    if (ok) {
+      showReminderStatus(`已开启每天 ${t} 的睡前提醒 ✅`, false);
+    } else {
+      showReminderStatus(
+        `当前环境支持立即通知，但定时提醒需在安装版 App 中使用（浏览器不支持后台定时）。`,
+        false
+      );
+    }
+  } catch (e) {
+    showReminderStatus("设置提醒失败，请稍后重试。", true);
+    console.error("设置提醒失败：", e);
+  } finally {
+    reminderSetBtn.disabled = false;
+    reminderSetBtn.textContent = "开启提醒";
+  }
+});
+
 // ---------- 路由（导航栏每个内容 = 独立页面，用 URL hash 区分） ----------
 const navButtons = document.querySelectorAll(".nav-btn");
 const rangeButtons = document.querySelectorAll(".range-btn");
@@ -2002,6 +2370,23 @@ function spawnShootingStars() {
 spawnShootingStars();
 
 // ---------- 初始化 ----------
+// 接入可复用模块：示例数据一键填充 + 首次使用引导
+SeedData.init({
+  storageKey: "sleepCoach.seeded",
+  hasData: () => load(KEYS.records).length > 0,
+  buildSample: buildSampleRecords,
+  saveSample: (data) => { save(KEYS.records, data); renderRecords(); renderAll(); },
+  refresh: () => { renderRecords(); renderAll(); },
+  toast: showToast,
+  guideTitle: "第一次使用？先体验一下",
+  guideText: "还没有睡眠记录。可以先填充 14 晚示例数据，立刻看到趋势、周报和 AI 计划的全貌；记满 3 晚后 AI 就能给你更靠谱的建议。",
+  sampleLabel: "✨ 一键填充示例数据",
+  skipLabel: "先自己记录",
+});
+
+// 接入可复用模块：系统通知（睡前提醒）
+Notify.init();
+
 buildHabitTags();
 dateInput.value = today();
 // 先根据 URL hash 显示对应页面，再渲染数据（保证刷新后停留在当前页）

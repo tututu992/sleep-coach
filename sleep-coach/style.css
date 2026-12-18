@@ -1033,6 +1033,104 @@ body {
   cursor: default;
 }
 
+/* AI 睡眠周报 */
+.ai-result .ai-report-sec {
+  margin-bottom: 14px;
+}
+
+.ai-result .ai-report-sec:last-child {
+  margin-bottom: 0;
+}
+
+.ai-result .ai-report-title {
+  font-weight: 700;
+  color: #B7C6F5;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+.ai-result .ai-report-list {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.ai-result .ai-report-list li {
+  margin: 0 0 6px;
+  line-height: 1.6;
+}
+
+.ai-result .ai-report-list li:last-child {
+  margin-bottom: 0;
+}
+
+/* 周报「下周建议」条目 + 一键转计划按钮 */
+.ai-result .ai-report-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+
+.ai-result .ai-report-item:last-child {
+  margin-bottom: 0;
+}
+
+.ai-result .ai-report-item-text {
+  flex: 1;
+}
+
+.ai-result .ai-report-add-btn {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  background: rgba(124, 149, 214, 0.12);
+  color: #B7C6F5;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ai-result .ai-report-add-btn:hover {
+  background: rgba(124, 149, 214, 0.22);
+}
+
+.ai-result .ai-report-add-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* 手动添加计划（折叠面板，作为 AI 的次要补充） */
+.manual-plan {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.manual-plan summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+  user-select: none;
+}
+
+.manual-plan summary:hover {
+  color: var(--text);
+}
+
+.manual-plan form {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+}
+
+.manual-plan input {
+  flex: 1;
+}
+
 /* 连续打卡横幅 */
 .streak-banner {
   margin: 0 0 10px;
@@ -1061,6 +1159,63 @@ body {
 
 .backup-hint.error {
   color: var(--danger);
+}
+
+/* 睡前提醒 */
+.reminder-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.reminder-row input[type="time"] {
+  flex: 1;
+}
+
+.reminder-status {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--good);
+}
+
+.reminder-status.error {
+  color: var(--danger);
+}
+
+/* 示例数据引导（SeedData 模块渲染） */
+.seed-guide {
+  padding: 20px 16px;
+  text-align: center;
+}
+
+.seed-guide-icon {
+  font-size: 34px;
+  margin-bottom: 8px;
+}
+
+.seed-guide-title {
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.seed-guide-desc {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 0 0 16px;
+}
+
+.seed-guide-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.seed-guide-actions .btn {
+  width: 100%;
 }
 
 /* 底部导航 */

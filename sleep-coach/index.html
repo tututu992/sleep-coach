@@ -98,7 +98,7 @@
       <section class="card list-card">
         <h2>历史记录</h2>
         <ul id="recordList" class="record-list"></ul>
-        <p id="emptyState" class="empty" hidden>还没有记录，先记下昨晚的睡眠吧 👆</p>
+        <div id="emptyState" class="empty" hidden>还没有记录，先记下昨晚的睡眠吧 👆</div>
       </section>
     </section>
 
@@ -127,6 +127,16 @@
 
         <h2 class="mt">睡眠质量趋势</h2>
         <canvas id="qualityChart" class="chart-canvas"></canvas>
+      </section>
+
+      <section class="card">
+        <h2>AI 睡眠周报</h2>
+        <p class="analysis-desc">AI 结合你的睡眠数据，生成趋势总结、问题诊断与下周计划建议。</p>
+        <div class="ai-box">
+          <button type="button" id="aiReportBtn" class="btn btn-primary ai-btn">✨ AI 生成本周睡眠复盘</button>
+          <p class="ai-hint">生成一份结构化周报：先总结趋势，再诊断问题，最后给出可执行的下周计划</p>
+          <div id="aiReportResult" class="ai-result" hidden></div>
+        </div>
       </section>
     </section>
 
@@ -159,13 +169,6 @@
         <p class="analysis-desc">根据你的记录自动生成，点击「去做」即可转成打卡计划。</p>
         <ul id="suggestionList" class="suggestion-list"></ul>
         <p id="suggestionEmpty" class="empty" hidden>多记几晚，我就能给你更针对性的建议 💡</p>
-
-        <!-- AI 生成个性化改善计划（核心能力） -->
-        <div class="ai-box">
-          <button type="button" id="aiAnalyzeBtn" class="btn btn-primary ai-btn">✨ AI 生成改善计划</button>
-          <p class="ai-hint">AI 分析你的睡眠数据，自动生成个性化改善计划，一键加入「我的计划」打卡执行</p>
-          <div id="aiResult" class="ai-result" hidden></div>
-        </div>
       </section>
 
       <section class="card">
@@ -178,16 +181,37 @@
         <input type="file" id="importFile" accept=".json,application/json" hidden />
         <p class="backup-hint" id="backupHint" hidden></p>
       </section>
+
+      <section class="card">
+        <h2>睡前提醒</h2>
+        <p class="analysis-desc">设定一个固定时间，每天提醒你准备入睡（本地系统通知）。</p>
+        <div class="reminder-row">
+          <input type="time" id="reminderTime" value="23:30" />
+          <button type="button" id="reminderSetBtn" class="btn btn-primary">开启提醒</button>
+        </div>
+        <p class="reminder-status" id="reminderStatus" hidden></p>
+      </section>
     </section>
 
     <!-- Tab 4：计划 -->
     <section class="tab-panel" id="panel-plan" hidden>
       <section class="card">
-        <h2>新建改善计划</h2>
-        <form id="planForm" autocomplete="off">
-          <input type="text" id="planTitle" placeholder="如：23:30 前入睡 / 睡前 1 小时不看屏幕" required />
-          <button type="submit" class="btn btn-primary plan-add-btn">添加计划</button>
-        </form>
+        <h2>AI 生成改善计划</h2>
+        <p class="analysis-desc">计划由 AI 根据你的睡眠数据自动生成，最贴合你的实际睡眠问题。</p>
+        <div class="ai-box">
+          <button type="button" id="aiPlanBtn" class="btn btn-primary ai-btn">✨ AI 生成个性化计划</button>
+          <p class="ai-hint">AI 分析你的睡眠数据，自动生成 3-5 条针对性计划，一键加入打卡</p>
+          <div id="aiPlanResult" class="ai-result" hidden></div>
+        </div>
+
+        <details class="manual-plan">
+          <summary>手动添加计划</summary>
+          <form id="planForm" autocomplete="off">
+            <input type="text" id="planTitle" placeholder="如：23:30 前入睡 / 睡前 1 小时不看屏幕" required />
+            <button type="submit" class="btn btn-ghost plan-add-btn">手动添加</button>
+          </form>
+        </details>
+
         <div class="plan-recommend">
           <div class="plan-recommend-title">💡 推荐计划（点击一键添加）</div>
           <div class="plan-recommend-tags" id="planRecommendTags"></div>
@@ -238,6 +262,9 @@
 
   <!-- Capacitor SQLite 插件：在原生 App 环境提供本地数据库；浏览器预览时自动跳过 -->
   <script src="https://unpkg.com/@capacitor-community/sqlite@6.0.2/dist/plugin.js"></script>
+  <!-- 可复用功能模块 -->
+  <script src="shared/seed-data.js"></script>
+  <script src="shared/notify.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -7,14 +7,16 @@
     "sync": "node scripts/sync-www.js",
     "build": "npm run sync",
     "android:add": "npx cap add android",
+    "android:sync": "npx cap sync android",
     "android:open": "npx cap open android",
     "android:run": "npx cap run android",
     "android:build": "cd android && gradlew.bat assembleDebug"
   },
   "dependencies": {
-    "@capacitor/core": "^6.2.0",
+    "@capacitor-community/sqlite": "^6.0.2",
     "@capacitor/android": "^6.2.0",
     "@capacitor/cli": "^6.2.0",
-    "@capacitor-community/sqlite": "^6.0.2"
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/local-notifications": "^6.1.3"
   }
 }
