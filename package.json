@@ -1,0 +1,20 @@
+{
+  "name": "sleep-coach",
+  "version": "1.0.0",
+  "description": "睡眠改善教练 - 记录睡眠、分析趋势、AI 生成个性化改善计划的安卓应用",
+  "private": true,
+  "scripts": {
+    "sync": "node scripts/sync-www.js",
+    "build": "npm run sync",
+    "android:add": "npx cap add android",
+    "android:open": "npx cap open android",
+    "android:run": "npx cap run android",
+    "android:build": "cd android && gradlew.bat assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor-community/sqlite": "^6.0.2"
+  }
+}
