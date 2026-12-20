@@ -1647,7 +1647,8 @@ function addPlanFromSuggestion(title) {
 // 去掉 AI，应用就退化成一个普通记录本，核心价值不成立。
 const AI_CONFIG = {
   baseUrl: "https://api.deepseek.com",
-  apiKey: "YOUR_DEEPSEEK_API_KEY_HERE",
+  // API Key 通过全局配置注入（见 config.js / localStorage），不硬编码在源码里，避免泄露
+  apiKey: window.__AI_API_KEY__ || "",
   model: "deepseek-flash",
 };
 

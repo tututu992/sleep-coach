@@ -24,3 +24,7 @@ Thumbs.db
 # 环境变量（密钥）
 .env
 .env.local
+
+# 本地 API 配置（含密钥，不入库）
+sleep-coach/config.js
+www/config.js
