@@ -10,6 +10,7 @@ const files = [
   "index.html",
   "style.css",
   "app.js",
+  "config.js",
   "manifest.json",
   "icon.svg",
   "icon-192.png",
