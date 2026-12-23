@@ -1,0 +1,13 @@
+# Netlify 部署配置
+# 静态站点发布目录为 sleep-coach/（前端源码），函数目录为 netlify/functions/
+
+[build]
+  publish = "sleep-coach"
+  functions = "netlify/functions"
+  command = "node scripts/prepare-netlify.js"
+
+# 单页应用 / 静态资源兜底：任何未匹配的路径回退到 index.html
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

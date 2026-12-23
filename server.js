@@ -6,6 +6,21 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
+// 轻量 .env 加载：若项目根目录存在 .env，读取 KEY=VALUE 注入 process.env（不覆盖已存在的环境变量）
+// 这样部署时无需额外配置环境变量注入，密钥随 .env 一起上传到沙箱，且 .env 已在 .gitignore 中不会进仓库
+(function loadEnv() {
+  const envPath = path.join(__dirname, ".env");
+  if (!fs.existsSync(envPath)) return;
+  const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
+  for (const line of lines) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (!m) continue;
+    const key = m[1];
+    const val = m[2].replace(/^["']|["']$/g, ""); // 去掉首尾引号
+    if (process.env[key] === undefined) process.env[key] = val;
+  }
+})();
+
 // DeepSeek 密钥从环境变量读取，绝不写死在代码里
 const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || "";
 const DEEPSEEK_URL = "https://api.deepseek.com/chat/completions";
@@ -99,8 +114,8 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log("睡眠改善教练已启动：http://localhost:" + PORT);
+server.listen(PORT, "0.0.0.0", () => {
+  console.log("睡眠改善教练已启动：http://0.0.0.0:" + PORT);
   if (!DEEPSEEK_API_KEY) {
     console.warn("⚠️  未检测到 DEEPSEEK_API_KEY 环境变量，AI 分析暂不可用。");
   }

@@ -1650,6 +1650,8 @@ const AI_CONFIG = {
   // API Key 通过全局配置注入（见 config.js / localStorage），不硬编码在源码里，避免泄露
   apiKey: window.__AI_API_KEY__ || "",
   model: "deepseek-flash",
+  // 后端代理地址：部署为网页时由 server.js 提供 /api/chat，密钥在服务器端，前端不暴露 Key
+  proxyUrl: "/api/chat",
 };
 
 // 汇总睡眠数据用于 AI 分析（不发送任何个人身份信息，仅睡眠统计）
@@ -1808,8 +1810,54 @@ function addAIPlan(plan, btn) {
 }
 
 // ---------- AI 通用调用层 ----------
-// 直连 DeepSeek（OpenAI 兼容格式），返回模型输出的文本；失败时抛出带可读信息的 Error
+// 双通道：部署为网页时优先走后端代理（密钥在服务器端，不暴露给浏览器）；
+// 原生 APK 环境（无后端）时回退为直连 DeepSeek。返回模型输出的文本；失败时抛出带可读信息的 Error
 async function callDeepSeek(systemPrompt, userPrompt) {
+  const messages = [
+    { role: "system", content: systemPrompt },
+    { role: "user", content: userPrompt },
+  ];
+
+  // 通道一：后端代理（网页部署场景）。按顺序探测多个候选地址，命中可用者即用
+  // 候选：Netlify 函数 / WorkBuddy 托管 / 自定义后端，均由服务端持有密钥
+  const proxyCandidates = [
+    "/.netlify/functions/chat", // Netlify Serverless 函数
+    "/api/chat",                // 自托管 server.js / WorkBuddy 托管
+  ];
+  if (!isNative()) {
+    for (const proxyUrl of proxyCandidates) {
+      try {
+        const proxyResp = await fetch(proxyUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages }),
+        });
+
+        // 404 说明该候选代理不存在，尝试下一个
+        if (proxyResp.status === 404) continue;
+
+        // 代理存在但未配置密钥等错误，直接透传错误信息（不再尝试直连，避免泄露 Key）
+        if (!proxyResp.ok) {
+          const perr = await proxyResp.json().catch(() => ({}));
+          const perrMsg = (perr.error && perr.error.message) || `HTTP ${proxyResp.status}`;
+          throw new Error(perrMsg);
+        }
+
+        const pdata = await proxyResp.json();
+        const ptext = (pdata.choices && pdata.choices[0] && pdata.choices[0].message && pdata.choices[0].message.content) || "";
+        if (ptext) return ptext;
+        // 代理返回空内容，尝试下一个候选
+      } catch (e) {
+        // 明确业务错误（401/余额不足等）直接抛出，不吞掉，也不回退直连
+        if (/HTTP|401|402|403|429|500|invalid|insufficient|余额|key/i.test(e.message)) {
+          throw e;
+        }
+        // 网络类错误 → 尝试下一个候选
+      }
+    }
+  }
+
+  // 通道二：直连 DeepSeek（原生 APK 环境 / 无任何代理时的兜底）
   const resp = await fetch(`${AI_CONFIG.baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
@@ -1818,10 +1866,7 @@ async function callDeepSeek(systemPrompt, userPrompt) {
     },
     body: JSON.stringify({
       model: AI_CONFIG.model,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
+      messages: messages,
       temperature: 0.7,
       stream: false,
     }),
